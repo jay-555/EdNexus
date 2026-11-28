@@ -3,8 +3,11 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { AttendanceSettings } from "./attendance-settings";
 import { GuardianLinks } from "./guardian-links";
 import { RosterImport } from "./roster-import";
+
+import { TeacherAttendance } from "./teacher-attendance";
 
 type Membership = { schoolId: string; schoolName: string; role: string };
 
@@ -142,7 +145,11 @@ export function SchoolAccess() {
             <div key={schoolId}>
               <RosterImport schoolId={schoolId} schoolName={schoolName} token={token} />
               <GuardianLinks schoolId={schoolId} schoolName={schoolName} token={token} />
+              {authClient && <AttendanceSettings client={authClient} schoolId={schoolId} schoolName={schoolName} />}
             </div>
+          ))}
+          {memberships?.filter(({ role }) => role === "teacher").map(({ schoolId, schoolName }) => (
+            authClient && <TeacherAttendance key={schoolId} client={authClient} schoolId={schoolId} schoolName={schoolName} />
           ))}
           <button type="button" onClick={signOut} disabled={busy}>Sign out</button>
         </>
