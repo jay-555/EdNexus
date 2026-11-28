@@ -10,10 +10,6 @@ insert into ednexus.school_memberships values
     ('00000000-0000-0000-0000-000000006011', '00000000-0000-0000-0000-000000006002', 'teacher');
 insert into ednexus.students values
     ('00000000-0000-0000-0000-000000006011', '00000000-0000-0000-0000-000000006021', '1', 'Sample Student');
-insert into ednexus.fee_invoices values
-    ('00000000-0000-0000-0000-000000006011', '00000000-0000-0000-0000-000000006031',
-     '00000000-0000-0000-0000-000000006021', 'Term fee', 10000, '2026-12-15');
-
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000006001', true);
 do $$
@@ -24,7 +20,25 @@ declare
     second_request uuid := '00000000-0000-0000-0000-000000006042';
     receipt bigint;
 begin
+    if public.create_fee_invoice(school, invoice, '1', 'Term fee', 10000, '2026-12-15') <> invoice
+        or public.create_fee_invoice(school, invoice, '1', 'Term fee', 10000, '2026-12-15') <> invoice
+        or (select count(*) from public.list_fee_invoices(school)) <> 1 then
+        raise exception 'Invoice creation or retry failed';
+    end if;
+    begin
+        perform public.create_fee_invoice(school, invoice, '1', 'Term fee', 10001, '2026-12-15');
+        raise exception 'Conflicting invoice retry succeeded';
+    exception when sqlstate 'PT409' then null;
+    end;
+    begin
+        perform public.list_fee_invoices('00000000-0000-0000-0000-000000006012');
+        raise exception 'Cross-school invoice listing succeeded';
+    exception when insufficient_privilege then null;
+    end;
     receipt := public.record_offline_fee_payment(school, invoice, first_request, 4000, 'cash');
+    if (select outstanding_paise from public.list_fee_invoices(school)) is distinct from '6000' then
+        raise exception 'Partial payment did not reduce the balance';
+    end if;
     if public.record_offline_fee_payment(school, invoice, first_request, 4000, 'cash') <> receipt then
         raise exception 'Payment retry did not return the original receipt';
     end if;
@@ -45,6 +59,9 @@ begin
     end;
     perform public.reverse_offline_fee_payment(school, receipt, 'Duplicate entry');
     perform public.reverse_offline_fee_payment(school, receipt, 'Duplicate entry');
+    if (select outstanding_paise from public.list_fee_invoices(school)) is distinct from '10000' then
+        raise exception 'Reversal did not restore the balance';
+    end if;
     if public.record_offline_fee_payment(school, invoice, second_request, 10000, 'upi') = receipt then
         raise exception 'Replacement payment reused the original receipt';
     end if;
