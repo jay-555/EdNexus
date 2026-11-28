@@ -56,6 +56,40 @@ begin
         raise exception 'Roster pagination is incorrect';
     end if;
 
+    if public.import_school_roster('00000000-0000-0000-0000-000000002001',
+        '[{"admission_number":"3","display_name":"New student","grade":"5","section":"A"}]', false)
+        <> '{"applied":false,"issues":[]}'::jsonb
+        or exists (select 1 from ednexus.students where admission_number = '3') then
+        raise exception 'Preview unexpectedly changed the roster';
+    end if;
+
+    if not (public.import_school_roster('00000000-0000-0000-0000-000000002001',
+        '[{"admission_number":"3","display_name":"New student","grade":"5","section":"A"}]', true)
+        ->>'applied')::boolean then
+        raise exception 'Valid import was not applied';
+    end if;
+
+    perform public.import_school_roster('00000000-0000-0000-0000-000000002001',
+        '[{"admission_number":"3","display_name":"Updated name","grade":"5","section":"A"}]', true);
+
+    if (select count(*) from ednexus.students where admission_number = '3' and display_name = 'Updated name') <> 1
+        or (select count(*) from ednexus.enrollments) <> 2 then
+        raise exception 'Reimport created duplicate records or missed the name update';
+    end if;
+
+    if jsonb_array_length(public.import_school_roster('00000000-0000-0000-0000-000000002001',
+        '[{"admission_number":"4","display_name":"Valid student","grade":"5","section":"A"},
+          {"admission_number":"5","display_name":"Invalid section","grade":"5","section":"Z"}]', true)->'issues') <> 1
+        or exists (select 1 from ednexus.students where admission_number in ('4', '5')) then
+        raise exception 'Invalid import was not atomic';
+    end if;
+
+    begin
+        perform public.import_school_roster('00000000-0000-0000-0000-000000002002', '[]', false);
+        raise exception 'Cross-school import unexpectedly succeeded';
+    exception when insufficient_privilege then null;
+    end;
+
     begin
         perform public.list_roster_students('00000000-0000-0000-0000-000000002002');
         raise exception 'Cross-school roster request unexpectedly succeeded';
