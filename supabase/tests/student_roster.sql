@@ -49,6 +49,37 @@ begin
         raise exception 'School admin visibility is incorrect';
     end if;
 
+    if jsonb_array_length(public.manage_guardian_links(
+        '00000000-0000-0000-0000-000000002001', '00000000-0000-0000-0000-000000005001',
+        'list')->'guardians') <> 1 then
+        raise exception 'Expected one existing guardian link';
+    end if;
+
+    perform public.manage_guardian_links('00000000-0000-0000-0000-000000002001',
+        '00000000-0000-0000-0000-000000005001', 'unlink', '00000000-0000-0000-0000-000000001002');
+
+    if jsonb_array_length(public.manage_guardian_links(
+        '00000000-0000-0000-0000-000000002001', '00000000-0000-0000-0000-000000005001',
+        'list')->'guardians') <> 0 then
+        raise exception 'Guardian link was not removed';
+    end if;
+
+    perform public.manage_guardian_links('00000000-0000-0000-0000-000000002001',
+        '00000000-0000-0000-0000-000000005001', 'link', '00000000-0000-0000-0000-000000001002');
+
+    if jsonb_array_length(public.manage_guardian_links(
+        '00000000-0000-0000-0000-000000002001', '00000000-0000-0000-0000-000000005001',
+        'link', '00000000-0000-0000-0000-000000001002')->'guardians') <> 1 then
+        raise exception 'Guardian link retry was not idempotent';
+    end if;
+
+    begin
+        perform public.manage_guardian_links('00000000-0000-0000-0000-000000002002',
+            '00000000-0000-0000-0000-000000005003', 'list');
+        raise exception 'Cross-school guardian management unexpectedly succeeded';
+    exception when insufficient_privilege then null;
+    end;
+
     if (select admission_number from public.list_roster_students(
             '00000000-0000-0000-0000-000000002001', null, 1)) is distinct from '1'
         or (select admission_number from public.list_roster_students(
@@ -105,6 +136,12 @@ begin
         or (select count(*) from ednexus.enrollments) <> 1 then
         raise exception 'Guardian visibility is incorrect';
     end if;
+    begin
+        perform public.manage_guardian_links('00000000-0000-0000-0000-000000002001',
+            '00000000-0000-0000-0000-000000005001', 'unlink', '00000000-0000-0000-0000-000000001002');
+        raise exception 'Guardian managed their own link';
+    exception when insufficient_privilege then null;
+    end;
     begin
         perform public.list_roster_students('00000000-0000-0000-0000-000000002001');
         raise exception 'Guardian staff roster request unexpectedly succeeded';
