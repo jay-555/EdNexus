@@ -83,11 +83,27 @@ declare
 begin
     perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);
     begin
+        perform public.list_section_attendance_modes(school);
+        raise exception 'Teacher listed attendance settings';
+    exception when insufficient_privilege then null;
+    end;
+    begin
         perform public.set_section_attendance_mode(school, year, section, 'twice_daily');
         raise exception 'Teacher changed attendance mode';
     exception when insufficient_privilege then null;
     end;
     perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);
+    if not exists (
+        select 1 from public.list_section_attendance_modes(school) settings
+        where settings.section_id = section and settings.attendance_mode = 'once_daily' and settings.has_attendance
+    ) then
+        raise exception 'Admin could not see the locked attendance mode';
+    end if;
+    begin
+        perform public.list_section_attendance_modes('00000000-0000-0000-0000-000000000022');
+        raise exception 'Admin listed cross-school attendance settings';
+    exception when insufficient_privilege then null;
+    end;
     begin
         perform public.set_section_attendance_mode(school, year, section, 'twice_daily');
         raise exception 'Mode change would reinterpret existing marks';
