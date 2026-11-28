@@ -27,3 +27,19 @@ For each row, record the operator, UTC timestamp, commit, expected and observed 
 If rollout fails, stop imports and payment entry, preserve evidence, and return to the known-good application build if schema compatibility permits. Use the verified database recovery procedure if required. Reconcile all payment activity since the recovery point before resuming collections.
 
 The embedded PostgreSQL run checks migrations and database rules with a stub Auth schema. Staging, restore, and school acceptance require their own evidence.
+
+## Automated staging smoke check
+
+Prepare two synthetic schools. In the first school, provision a school admin and a separate guardian, and enroll two synthetic students. Link the guardian to one student only. The admin should have no membership in the second school. Start the web and API services against the same staging Supabase project.
+
+Set the following environment variables in a private shell or CI secret store and run `npm run test:staging --prefix supabase`:
+
+| Variables | Value |
+| --- | --- |
+| `EDNEXUS_STAGING_WEB_URL`, `EDNEXUS_STAGING_API_URL`, `EDNEXUS_STAGING_SUPABASE_URL` | Staging service origins |
+| `EDNEXUS_STAGING_SUPABASE_PUBLISHABLE_KEY` | Staging publishable key |
+| `EDNEXUS_STAGING_ADMIN_TOKEN`, `EDNEXUS_STAGING_GUARDIAN_TOKEN` | Current access tokens from the two synthetic accounts |
+| `EDNEXUS_STAGING_SCHOOL_ID`, `EDNEXUS_STAGING_OTHER_SCHOOL_ID` | First and second synthetic school UUIDs |
+| `EDNEXUS_STAGING_LINKED_CHILD_ID`, `EDNEXUS_STAGING_UNLINKED_CHILD_ID` | The two student UUIDs in the first school |
+
+The check uses read-only requests to verify app reachability, authenticated access, and denied requests across the school and guardian boundaries. Record its pass/fail output with the staging release evidence. Run the remaining manual checks in the table above, including backup recovery.
