@@ -63,3 +63,9 @@ Apply the daily attendance migration after the roster and guardian migrations. I
 ### Section attendance modes
 
 The attendance-mode migration keeps existing marks in the **Once Daily** mode (slot 0). A school admin can call `set_section_attendance_mode` before marks are recorded for that section. **Twice Daily** uses slots 1 and 2. **Per Class** uses numbered periods (1–99), pending a timetable integration to verify which periods are scheduled. Teachers mark or correct a particular slot using `save_attendance_slot`. After applying the section settings list migration, school admins can choose the mode for each existing section from **Attendance settings** on the signed-in home page. A section with recorded marks displays its saved mode as locked.
+
+## Fee ledger foundation (EN-06)
+
+Apply the fee ledger migration. Each invoice is denominated in INR paise and can receive multiple partial payments. Each offline payment applies to one invoice and receives a stable receipt number. Receipt numbers come from a database-wide sequence and can have gaps. Using the same request ID on the same invoice returns the original receipt when the payment details match. A full reversal restores the balance and retains the original payment and receipt. The reversal records the operator and reason.
+
+The payment and reversal RPCs require a school admin or accountant. Invoice creation and ledger screens are follow-up work. Use synthetic invoices to exercise the RPCs until the workflow is ready for pilot verification.
