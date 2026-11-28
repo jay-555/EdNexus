@@ -31,3 +31,7 @@ Apply `supabase/migrations/20261128120000_school_memberships.sql` to a developme
 Set `Supabase__Url` to the project URL and `Supabase__PublishableKey` to its publishable or legacy anon key before starting the API. Send a signed-in user's Supabase access token as `Authorization: Bearer <access-token>` to `GET /api/v1/me`. The API checks the token with Supabase Auth and queries memberships using that same user token. A valid user with zero memberships receives an empty list.
 
 Run `supabase/tests/school_memberships.sql` as a database admin against the migrated development database with psql and `-v ON_ERROR_STOP=1`. The test rolls back its fixtures.
+
+### Browser sign-in
+
+Copy `apps/web/.env.example` to `apps/web/.env.local` and enter the same Supabase project URL and publishable key used by the API. Keep `EDNEXUS_API_URL` server-only and use the ASP.NET API origin. Start both applications. For the pilot, provision a confirmed email/password account in Supabase Auth and give that account a school membership. Sign in at the web root, verify the school and role displayed, reload to check session restoration, then sign out. Repeat with a second account in a different school and an account with no memberships.
