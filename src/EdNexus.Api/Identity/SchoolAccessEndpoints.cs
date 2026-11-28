@@ -51,7 +51,16 @@ public static class SchoolAccessEndpoints
             var memberships = await membershipResponse.Content.ReadFromJsonAsync<SchoolMembership[]>(cancellationToken);
             return memberships is null
                 ? UpstreamUnavailable()
-                : Results.Ok(new { userId = user.Id, memberships });
+                : Results.Ok(new
+                {
+                    userId = user.Id,
+                    memberships = memberships.Select(membership => new
+                    {
+                        membership.SchoolId,
+                        membership.SchoolName,
+                        membership.Role,
+                    }),
+                });
         }
         catch (HttpRequestException)
         {
