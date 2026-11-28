@@ -39,6 +39,16 @@ begin
 end
 $$;
 
+insert into ednexus.fee_invoices values
+    ('00000000-0000-0000-0000-000000002001', '00000000-0000-0000-0000-000000009001',
+     '00000000-0000-0000-0000-000000005001', 'Term fee', 10000, '2026-12-15');
+insert into ednexus.fee_payments (school_id, invoice_id, request_id, amount_paise, method, recorded_by)
+values ('00000000-0000-0000-0000-000000002001', '00000000-0000-0000-0000-000000009001',
+     '00000000-0000-0000-0000-000000009002', 4000, 'upi', '00000000-0000-0000-0000-000000001001');
+insert into ednexus.attendance_records (school_id, enrollment_id, attendance_date, status, marked_by)
+select school_id, id, '2026-04-02', 'late', '00000000-0000-0000-0000-000000001001'
+from ednexus.enrollments where student_id = '00000000-0000-0000-0000-000000005001';
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000001001', true);
 
@@ -136,6 +146,23 @@ begin
         or (select count(*) from ednexus.enrollments) <> 1 then
         raise exception 'Guardian visibility is incorrect';
     end if;
+
+    if (select count(*) from public.list_guardian_children('00000000-0000-0000-0000-000000002001')) <> 1 then
+        raise exception 'Guardian child selector is incorrect';
+    end if;
+
+    if not (public.get_guardian_child_summary('00000000-0000-0000-0000-000000002001',
+        '00000000-0000-0000-0000-000000005001') @> '{"attendance":[{"status":"late"}],
+        "invoices":[{"outstanding_paise":"6000"}],"receipts":[{"amount_paise":"4000","reversed_at":null}]}'::jsonb) then
+        raise exception 'Linked child summary did not match ledger and attendance';
+    end if;
+
+    begin
+        perform public.get_guardian_child_summary('00000000-0000-0000-0000-000000002001',
+            '00000000-0000-0000-0000-000000005002');
+        raise exception 'Guardian saw an unlinked child summary';
+    exception when insufficient_privilege then null;
+    end;
     begin
         perform public.manage_guardian_links('00000000-0000-0000-0000-000000002001',
             '00000000-0000-0000-0000-000000005001', 'unlink', '00000000-0000-0000-0000-000000001002');
@@ -163,6 +190,12 @@ begin
     if exists (select 1 from ednexus.students) or exists (select 1 from ednexus.enrollments) then
         raise exception 'Revoked guardian retained access';
     end if;
+    begin
+        perform public.get_guardian_child_summary('00000000-0000-0000-0000-000000002001',
+            '00000000-0000-0000-0000-000000005001');
+        raise exception 'Revoked guardian retained summary access';
+    exception when insufficient_privilege then null;
+    end;
 end
 $$;
 

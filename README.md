@@ -73,3 +73,7 @@ The payment and reversal RPCs require a school admin or accountant. Apply the fe
 ## School notices (EN-07)
 
 Apply the school notices migration. In the signed-in portal, school admins can publish a plain-text notice for their school. Current members, including guardians, can read that school's published notices. The feed loads 20 at a time. The pilot uses immediate in-app publication.
+
+## Guardian portal (EN-07)
+
+Apply the guardian portal migration. A signed-in guardian can select a linked child and view up to 30 recent attendance marks, 20 recent fee invoices with outstanding balances, and 30 recent receipts, including reversal status. The summary checks the guardian link on every request. Choose **Refresh child access** after a relationship changes.

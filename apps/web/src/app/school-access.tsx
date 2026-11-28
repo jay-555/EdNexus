@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { AttendanceSettings } from "./attendance-settings";
 import { FeeInvoices } from "./fee-invoices";
+import { GuardianPortal } from "./guardian-portal";
 import { GuardianLinks } from "./guardian-links";
 import { SchoolNotices } from "./school-notices";
 import { RosterImport } from "./roster-import";
@@ -162,6 +163,9 @@ export function SchoolAccess() {
               authClient && <SchoolNotices key={schoolId} client={authClient} schoolId={schoolId} schoolName={schoolName}
                 canPublish={memberships?.some(membership => membership.schoolId === schoolId && membership.role === "school_admin") ?? false} />
             ))}
+          {memberships?.filter(({ role }) => role === "guardian").map(({ schoolId, schoolName }) => (
+            authClient && <GuardianPortal key={schoolId} client={authClient} schoolId={schoolId} schoolName={schoolName} />
+          ))}
           <button type="button" onClick={signOut} disabled={busy}>Sign out</button>
         </>
       ) : (
