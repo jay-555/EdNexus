@@ -35,3 +35,9 @@ Run `supabase/tests/school_memberships.sql` as a database admin against the migr
 ### Browser sign-in
 
 Copy `apps/web/.env.example` to `apps/web/.env.local` and enter the same Supabase project URL and publishable key used by the API. Keep `EDNEXUS_API_URL` server-only and use the ASP.NET API origin. Start both applications. For the pilot, provision a confirmed email/password account in Supabase Auth and give that account a school membership. Sign in at the web root, verify the school and role displayed, reload to check session restoration, then sign out. Repeat with a second account in a different school and an account with no memberships.
+
+## Student roster foundation (EN-04)
+
+Apply `supabase/migrations/20261128130000_student_roster.sql` after the school membership migration. Test on a development database using `psql -v ON_ERROR_STOP=1 -f supabase/tests/student_roster.sql`. The test uses synthetic records and rolls them back.
+
+The private schema contains academic years, sections, students, enrollments and guardian links. School admins and principals can read their own school's roster as database-authenticated users. Guardians can read their linked students and enrollments. Teacher roster access requires a section assignment model and is not granted yet. Keep this schema outside the exposed Data API schemas. Roster endpoints, CSV import, and guardian link management screens are follow-up work.
