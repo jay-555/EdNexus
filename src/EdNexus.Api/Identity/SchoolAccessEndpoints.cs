@@ -14,6 +14,9 @@ public static class SchoolAccessEndpoints
         app.MapGet("/api/v1/me", GetMeAsync);
         app.MapGet("/api/v1/schools/{schoolId:guid}/students", GetStudentsAsync);
         app.MapPost("/api/v1/schools/{schoolId:guid}/student-imports/{action}", ImportStudentsAsync);
+        const string guardianLinks = "/api/v1/schools/{schoolId:guid}/students/{studentId:guid}/guardians";
+        app.MapGet(guardianLinks, ManageGuardiansAsync);
+        app.MapMethods(guardianLinks + "/{guardianId:guid}", ["PUT", "DELETE"], ManageGuardiansAsync);
     }
 
     private static async Task<IResult> GetMeAsync(
@@ -194,6 +197,66 @@ public static class SchoolAccessEndpoints
             return UpstreamUnavailable();
         }
     }
+
+    private static async Task<IResult> ManageGuardiansAsync(
+        Guid schoolId,
+        Guid studentId,
+        Guid? guardianId,
+        HttpRequest request,
+        IConfiguration configuration,
+        IHttpClientFactory httpClientFactory,
+        CancellationToken cancellationToken)
+    {
+        request.HttpContext.Response.Headers.CacheControl = "no-store";
+        var (client, error) = CreateSupabaseClient(request, configuration, httpClientFactory);
+        if (client is null) return error!;
+        using var supabase = client;
+
+        var operation = request.Method switch
+        {
+            "PUT" => "link",
+            "DELETE" => "unlink",
+            _ => "list",
+        };
+
+        try
+        {
+            using var response = await supabase.PostAsJsonAsync("/rest/v1/rpc/manage_guardian_links", new
+            {
+                target_school_id = schoolId,
+                target_student_id = studentId,
+                target_guardian_user_id = guardianId,
+                operation,
+            }, cancellationToken);
+
+            if (response.StatusCode == HttpStatusCode.Unauthorized) return Results.Unauthorized();
+            if (response.StatusCode == HttpStatusCode.Forbidden) return Results.StatusCode(403);
+            if (!response.IsSuccessStatusCode) return UpstreamUnavailable();
+
+            var result = await response.Content.ReadFromJsonAsync<GuardianLinkResult>(cancellationToken);
+            return result?.Status switch
+            {
+                "ok" => Results.Ok(new { guardians = result.Guardians }),
+                "student_not_found" => Results.NotFound(new { error = "Student not found in this school." }),
+                "guardian_not_found" => Results.NotFound(new { error = "Guardian membership not found in this school." }),
+                _ => UpstreamUnavailable(),
+            };
+        }
+        catch (HttpRequestException)
+        {
+            return UpstreamUnavailable();
+        }
+        catch (JsonException)
+        {
+            return UpstreamUnavailable();
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return UpstreamUnavailable();
+        }
+    }
+
+    private sealed record GuardianLinkResult(string Status, JsonElement Guardians);
 
     private static (HttpClient? Client, IResult? Error) CreateSupabaseClient(
         HttpRequest request, IConfiguration configuration, IHttpClientFactory httpClientFactory)
