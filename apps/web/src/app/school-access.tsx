@@ -3,6 +3,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { RosterImport } from "./roster-import";
+
 type Membership = { schoolId: string; schoolName: string; role: string };
 
 const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -135,6 +137,9 @@ export function SchoolAccess() {
               ))}
             </ul>
           )}
+          {memberships?.filter(({ role }) => role === "school_admin").map(({ schoolId, schoolName }) => (
+            <RosterImport key={schoolId} schoolId={schoolId} schoolName={schoolName} token={token} />
+          ))}
           <button type="button" onClick={signOut} disabled={busy}>Sign out</button>
         </>
       ) : (
