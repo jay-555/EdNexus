@@ -77,3 +77,11 @@ Apply the school notices migration. In the signed-in portal, school admins can p
 ## Guardian portal (EN-07)
 
 Apply the guardian portal migration. A signed-in guardian can select a linked child and view up to 30 recent attendance marks, 20 recent fee invoices with outstanding balances, and 30 recent receipts, including reversal status. The summary checks the guardian link on every request. Choose **Refresh child access** after a relationship changes.
+
+## Principal dashboard (EN-07)
+
+Apply the principal dashboard migration. Principals and school admins can view present, absent, and late mark counts for a selected date, plus cumulative fee totals for their school. Attendance counts are per recorded slot. Fee totals include all invoices and exclude reversed payments from collections.
+
+## Pilot release (EN-08)
+
+Run `npm ci --prefix supabase` and `npm test --prefix supabase` to apply all migrations and execute the SQL verification suites in a fresh embedded PostgreSQL database. Review [the pilot release runbook](docs/pilot-release.md) for live staging and recovery checks.
