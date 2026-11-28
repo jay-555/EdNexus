@@ -15,6 +15,19 @@ import { TeacherAttendance } from "./teacher-attendance";
 
 type Membership = { schoolId: string; schoolName: string; role: string };
 
+function parseMemberships(value: unknown): Membership[] {
+  if (!Array.isArray(value)) throw new Error("Invalid memberships");
+  return value.map((entry: Partial<Membership> & { school_id?: string; school_name?: string }) => {
+    const schoolId = entry?.schoolId ?? entry?.school_id;
+    const schoolName = entry?.schoolName ?? entry?.school_name;
+    const role = entry?.role;
+    if (typeof schoolId !== "string" || !schoolId || typeof schoolName !== "string" || typeof role !== "string") {
+      throw new Error("Invalid school membership");
+    }
+    return { schoolId, schoolName, role };
+  });
+}
+
 const projectUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 let authClient: SupabaseClient | undefined;
@@ -73,9 +86,9 @@ export function SchoolAccess() {
           return;
         }
 
-        const profile: { memberships: Membership[] } = await response.json();
-        if (!Array.isArray(profile.memberships)) throw new Error("Invalid memberships");
-        if (!controller.signal.aborted && currentToken.current === token) setMemberships(profile.memberships);
+        const profile: { memberships: unknown } = await response.json();
+        const memberships = parseMemberships(profile.memberships);
+        if (!controller.signal.aborted && currentToken.current === token) setMemberships(memberships);
       } catch {
         if (!controller.signal.aborted && currentToken.current === token) setMembershipError("School access is unavailable. Try again.");
       }
