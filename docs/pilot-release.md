@@ -43,3 +43,10 @@ Set the following environment variables in a private shell or CI secret store an
 | `EDNEXUS_STAGING_LINKED_CHILD_ID`, `EDNEXUS_STAGING_UNLINKED_CHILD_ID` | The two student UUIDs in the first school |
 
 The check uses read-only requests to verify app reachability, authenticated access, and denied requests across the school and guardian boundaries. Record its pass/fail output with the staging release evidence. Run the remaining manual checks in the table above, including backup recovery.
+
+## Free personal staging demo
+
+1. Create a **Supabase Free** project in Mumbai. Apply the repository migrations in order and use only the synthetic fixtures described above.
+2. In Render, create a Blueprint from this GitHub repository and select the **Free** API service in Singapore. Supply the Supabase project URL and publishable key when prompted. Open the assigned Render URL with `/health/live` and wait for HTTP 200 before testing sign-in. The service may need to wake after inactivity.
+3. In Vercel, import this repository as a Next.js project with root directory `apps/web` on **Hobby**, for a personal, non-commercial demo. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the staging project values. Set server-only `EDNEXUS_API_URL` to the Render service origin. Deploy and open the assigned URL on a phone.
+4. Run the automated staging smoke check above. Use the host-provided URLs and avoid adding paid resources or enabling trials.
