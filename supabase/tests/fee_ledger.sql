@@ -36,6 +36,10 @@ begin
     exception when insufficient_privilege then null;
     end;
     receipt := public.record_offline_fee_payment(school, invoice, first_request, 4000, 'cash');
+    if not exists (select 1 from public.list_fee_receipts(school, invoice) entry
+        where entry.receipt_number = receipt::text and entry.amount_paise = '4000' and entry.reversed_at is null) then
+        raise exception 'Active receipt missing from invoice history';
+    end if;
     if (select outstanding_paise from public.list_fee_invoices(school)) is distinct from '6000' then
         raise exception 'Partial payment did not reduce the balance';
     end if;
@@ -59,6 +63,11 @@ begin
     end;
     perform public.reverse_offline_fee_payment(school, receipt, 'Duplicate entry');
     perform public.reverse_offline_fee_payment(school, receipt, 'Duplicate entry');
+    if not exists (select 1 from public.list_fee_receipts(school, invoice) entry
+        where entry.receipt_number = receipt::text and entry.reversed_at is not null
+          and entry.reversal_reason = 'Duplicate entry') then
+        raise exception 'Reversed receipt missing from invoice history';
+    end if;
     if (select outstanding_paise from public.list_fee_invoices(school)) is distinct from '10000' then
         raise exception 'Reversal did not restore the balance';
     end if;
@@ -66,6 +75,11 @@ begin
         raise exception 'Replacement payment reused the original receipt';
     end if;
     perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000006002', true);
+    begin
+        perform public.list_fee_receipts(school, invoice);
+        raise exception 'Teacher saw receipt history';
+    exception when insufficient_privilege then null;
+    end;
     begin
         perform public.record_offline_fee_payment(school, invoice, first_request, 4000, 'cash');
         raise exception 'Teacher received fee ledger access';
