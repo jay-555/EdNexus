@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.VisualBasic.FileIO;
 
 namespace EdNexus.Api.Identity;
 
@@ -12,6 +13,7 @@ public static class SchoolAccessEndpoints
     {
         app.MapGet("/api/v1/me", GetMeAsync);
         app.MapGet("/api/v1/schools/{schoolId:guid}/students", GetStudentsAsync);
+        app.MapPost("/api/v1/schools/{schoolId:guid}/student-imports/{action}", ImportStudentsAsync);
     }
 
     private static async Task<IResult> GetMeAsync(
@@ -116,6 +118,83 @@ public static class SchoolAccessEndpoints
         }
     }
 
+    private static async Task<IResult> ImportStudentsAsync(
+        Guid schoolId,
+        string action,
+        HttpRequest request,
+        IConfiguration configuration,
+        IHttpClientFactory httpClientFactory,
+        CancellationToken cancellationToken)
+    {
+        if (action is not ("preview" or "commit")) return Results.NotFound();
+        var (client, error) = CreateSupabaseClient(request, configuration, httpClientFactory);
+        if (client is null) return error!;
+        using var supabase = client;
+        request.HttpContext.Response.Headers.CacheControl = "no-store";
+
+        const int maxCharacters = 256_000;
+        using var reader = new StreamReader(request.Body);
+        var buffer = new char[maxCharacters + 1];
+        var length = await reader.ReadBlockAsync(buffer.AsMemory(), cancellationToken);
+        if (length > maxCharacters) return Results.StatusCode(413);
+
+        using var csv = new TextFieldParser(new StringReader(new string(buffer, 0, length)));
+        csv.SetDelimiters(",");
+        csv.HasFieldsEnclosedInQuotes = true;
+        var rows = new List<ImportRow>();
+        try
+        {
+            string[] expectedHeader = ["admission_number", "display_name", "grade", "section"];
+            if (csv.ReadFields() is not { } header || !header.SequenceEqual(expectedHeader))
+                return Results.BadRequest(new { error = "Expected header: admission_number,display_name,grade,section." });
+
+            while (!csv.EndOfData)
+            {
+                var fields = csv.ReadFields();
+                if (fields is not { Length: 4 })
+                    return Results.BadRequest(new { error = "Expected four columns.", row = rows.Count + 2 });
+                if (rows.Count == 500)
+                    return Results.BadRequest(new { error = "Import at most 500 students at a time." });
+
+                rows.Add(new ImportRow(fields[0], fields[1], fields[2], fields[3]));
+            }
+        }
+        catch (MalformedLineException)
+        {
+            return Results.BadRequest(new { error = "Malformed CSV record.", row = rows.Count + 2 });
+        }
+
+        if (rows.Count == 0) return Results.BadRequest(new { error = "Include at least one student." });
+        try
+        {
+            using var response = await supabase.PostAsJsonAsync("/rest/v1/rpc/import_school_roster", new
+            {
+                target_school_id = schoolId,
+                rows,
+                apply_changes = action == "commit",
+            }, cancellationToken);
+
+            if (response.StatusCode == HttpStatusCode.Unauthorized) return Results.Unauthorized();
+            if (response.StatusCode == HttpStatusCode.Forbidden) return Results.StatusCode(403);
+            if (!response.IsSuccessStatusCode) return UpstreamUnavailable();
+
+            var result = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+            return Results.Ok(result);
+        }
+        catch (HttpRequestException)
+        {
+            return UpstreamUnavailable();
+        }
+        catch (JsonException)
+        {
+            return UpstreamUnavailable();
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return UpstreamUnavailable();
+        }
+    }
+
     private static (HttpClient? Client, IResult? Error) CreateSupabaseClient(
         HttpRequest request, IConfiguration configuration, IHttpClientFactory httpClientFactory)
     {
@@ -147,6 +226,12 @@ public static class SchoolAccessEndpoints
         Results.Problem(statusCode: 502, title: "School access service unavailable.");
 
     private sealed record SupabaseUser(Guid Id);
+
+    private sealed record ImportRow(
+        [property: JsonPropertyName("admission_number")] string AdmissionNumber,
+        [property: JsonPropertyName("display_name")] string DisplayName,
+        string Grade,
+        string Section);
 
     private sealed record RosterStudent(
         Guid Id,

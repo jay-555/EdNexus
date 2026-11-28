@@ -45,3 +45,7 @@ The private schema contains academic years, sections, students, enrollments and 
 ### Staff roster API
 
 Apply `supabase/migrations/20261128140000_list_roster_students.sql` after the roster foundation migration. With a school admin or principal access token, call `GET /api/v1/schools/{schoolId}/students?limit=50`. Pass `nextAfter` as the URL-encoded `after` parameter to continue. If the final page is exactly full, the next request returns an empty page. Requests for another school's roster receive 403.
+
+### CSV roster import
+
+After applying the roster import migration, an authenticated school admin can POST a UTF-8 CSV as the request body to `/api/v1/schools/{schoolId}/student-imports/preview` or `/api/v1/schools/{schoolId}/student-imports/commit`. Use the header `admission_number,display_name,grade,section` and send at most 500 student records per request. Issue row numbers count CSV records, with the header as row 1. Preview reports issues without writing. Commit revalidates the file and applies it atomically if there are no issues. Reimporting updates the student's name and preserves the current enrollment. A section change must use a separate transfer workflow. The school must already have an active academic year and matching sections.
