@@ -55,3 +55,7 @@ School admins can also upload a CSV from the signed-in web home page. Choose a f
 ### Guardian link API
 
 Apply the guardian-link management migration. A school admin can list a student's guardian links with `GET /api/v1/schools/{schoolId}/students/{studentId}/guardians`. Append `/{guardianId}` and use PUT to link an existing guardian member or DELETE to unlink. Both mutations are safe to retry. Verify the guardian's relationship with the school before linking. Unlinking removes the guardian's access to that student's roster information. In the browser, school admins can load a student by their roster ID, link an existing guardian by their account UUID, and unlink a guardian. Provision guardian accounts separately.
+
+## Daily attendance foundation (EN-05)
+
+Apply the daily attendance migration after the roster and guardian migrations. It adds teacher section assignments, daily attendance records, and correction history. An assigned teacher can write through the `save_daily_attendance` RPC. Use revision 0 for initial marking and the current revision for a correction. Corrections require a reason and record the previous and new statuses with the teacher ID. The RPC reports HTTP 409 for stale revisions. Run `supabase/tests/daily_attendance.sql` against a migrated development database. The section attendance API and teacher screen are follow-up work.
