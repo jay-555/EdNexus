@@ -59,3 +59,7 @@ Apply the guardian-link management migration. A school admin can list a student'
 ## Daily attendance foundation (EN-05)
 
 Apply the daily attendance migration after the roster and guardian migrations. It adds teacher section assignments, daily attendance records, and correction history. An assigned teacher can write through the `save_daily_attendance` RPC. Use revision 0 for initial marking and the current revision for a correction. Corrections require a reason and record the previous and new statuses with the teacher ID. The RPC reports HTTP 409 for stale revisions. Run `supabase/tests/daily_attendance.sql` against a migrated development database. The section attendance API and teacher screen are follow-up work.
+
+### Section attendance modes
+
+The attendance-mode migration keeps existing marks in the **Once Daily** mode (slot 0). A school admin can call `set_section_attendance_mode` before marks are recorded for that section. **Twice Daily** uses slots 1 and 2. **Per Class** uses numbered periods (1–99), pending a timetable integration to verify which periods are scheduled. Teachers mark or correct a particular slot using `save_attendance_slot`. Mode selection in the class setup screen is follow-up work.

@@ -70,4 +70,72 @@ begin
     end if;
 end
 $$;
+
+insert into ednexus.school_memberships values
+    ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000012', 'school_admin');
+
+set local role authenticated;
+do $$
+declare
+    school uuid := '00000000-0000-0000-0000-000000000021';
+    year uuid := '00000000-0000-0000-0000-000000000031';
+    section uuid := '00000000-0000-0000-0000-000000000041';
+begin
+    perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);
+    begin
+        perform public.set_section_attendance_mode(school, year, section, 'twice_daily');
+        raise exception 'Teacher changed attendance mode';
+    exception when insufficient_privilege then null;
+    end;
+    perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);
+    begin
+        perform public.set_section_attendance_mode(school, year, section, 'twice_daily');
+        raise exception 'Mode change would reinterpret existing marks';
+    exception when sqlstate 'PT409' then null;
+    end;
+end
+$$;
+
+reset role;
+delete from ednexus.attendance_corrections;
+delete from ednexus.attendance_records;
+set local role authenticated;
+do $$
+declare
+    school uuid := '00000000-0000-0000-0000-000000000021';
+    year uuid := '00000000-0000-0000-0000-000000000031';
+    section uuid := '00000000-0000-0000-0000-000000000041';
+    enrollment uuid := '00000000-0000-0000-0000-000000000061';
+    day date := '2026-01-05';
+begin
+    if public.set_section_attendance_mode(school, year, section, 'per_class') <> 'per_class'
+        or public.set_section_attendance_mode(school, year, section, 'twice_daily') <> 'twice_daily' then
+        raise exception 'Admin could not configure attendance modes';
+    end if;
+
+    perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);
+    begin
+        perform public.save_daily_attendance(school, enrollment, day, 'present', 0);
+        raise exception 'Once-daily write was accepted for a twice-daily section';
+    exception when invalid_parameter_value then null;
+    end;
+    if public.save_attendance_slot(school, enrollment, day, 'present', 0, 1) <> 1
+        or public.save_attendance_slot(school, enrollment, day, 'absent', 0, 2) <> 1
+        or public.save_attendance_slot(school, enrollment, day, 'late', 1, 2, 'Arrived late') <> 2 then
+        raise exception 'Twice-daily slots did not have independent revisions';
+    end if;
+end
+$$;
+
+reset role;
+do $$
+begin
+    if (select count(*) from ednexus.attendance_records
+        where (attendance_slot = 1 and status = 'present' and revision = 1)
+           or (attendance_slot = 2 and status = 'late' and revision = 2)) <> 2
+        or (select count(*) from ednexus.attendance_corrections where attendance_slot = 2) <> 1 then
+        raise exception 'Second-slot correction changed the wrong record';
+    end if;
+end
+$$;
 rollback;
