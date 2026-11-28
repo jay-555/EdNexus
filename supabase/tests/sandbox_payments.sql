@@ -1,0 +1,48 @@
+begin;
+
+insert into ednexus.schools (id, name)
+values ('de090000-0000-4000-8000-000000000001','Sandbox order test'),
+       ('de090000-0000-4000-8000-000000000002','Other sandbox school');
+insert into ednexus.students (school_id,id,admission_number,display_name)
+values ('de090000-0000-4000-8000-000000000001','de090000-0000-4000-8000-000000000011','TEST-PAY','Synthetic student');
+insert into ednexus.fee_invoices (school_id,id,student_id,description,amount_paise,due_on)
+values ('de090000-0000-4000-8000-000000000001','de090000-0000-4000-8000-000000000012','de090000-0000-4000-8000-000000000011','Synthetic fee',50000,current_date);
+do $$
+declare
+    school_a uuid := 'de090000-0000-4000-8000-000000000001';
+    school_b uuid := 'de090000-0000-4000-8000-000000000002';
+    invoice uuid := 'de090000-0000-4000-8000-000000000012';
+    request uuid := 'de090000-0000-4000-8000-000000000013';
+begin
+    insert into ednexus.sandbox_payment_orders (school_id,invoice_id,request_id,provider_order_id,amount_paise)
+    values (school_a,invoice,request,'order_synthetic',20000);
+    insert into ednexus.sandbox_payment_events (provider_event_id,provider_order_id,event_type)
+    values ('evt_synthetic','order_synthetic','order.paid');
+
+    begin
+        insert into ednexus.sandbox_payment_orders (school_id,invoice_id,request_id,amount_paise)
+        values (school_a,invoice,request,20000);
+        raise exception 'Duplicate checkout request accepted';
+    exception when unique_violation then null;
+    end;
+    begin
+        insert into ednexus.sandbox_payment_events (provider_event_id,provider_order_id,event_type)
+        values ('evt_synthetic','order_synthetic','order.paid');
+        raise exception 'Duplicate provider event accepted';
+    exception when unique_violation then null;
+    end;
+    begin
+        insert into ednexus.sandbox_payment_orders (school_id,invoice_id,request_id,amount_paise)
+        values (school_b,invoice,request,20000);
+        raise exception 'Cross-school invoice accepted';
+    exception when foreign_key_violation then null;
+    end;
+
+    if has_table_privilege('authenticated','ednexus.sandbox_payment_events','INSERT')
+       or has_table_privilege('authenticated','ednexus.sandbox_payment_orders','SELECT')
+       or exists (select 1 from ednexus.fee_payments where school_id=school_a) then
+        raise exception 'Sandbox grants or fee ledger were changed unexpectedly';
+    end if;
+end
+$$;
+rollback;
