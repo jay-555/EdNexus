@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: ednexus-staging-api
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./src/EdNexus.Api/Dockerfile
+    dockerContext: ./src/EdNexus.Api
+    healthCheckPath: /health/live
+    envVars:
+      - key: Supabase__Url
+        sync: false
+      - key: Supabase__PublishableKey
+        sync: false
