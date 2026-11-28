@@ -59,6 +59,17 @@ begin
         raise exception 'School admin visibility is incorrect';
     end if;
 
+    if public.get_principal_dashboard('00000000-0000-0000-0000-000000002001', '2026-04-02')
+       is distinct from '{"attendance":{"present":0,"absent":0,"late":1},
+       "fees":{"invoiced_paise":"10000","collected_paise":"4000","outstanding_paise":"6000"}}'::jsonb then
+        raise exception 'School dashboard did not match attendance or fee totals';
+    end if;
+    begin
+        perform public.get_principal_dashboard('00000000-0000-0000-0000-000000002002', '2026-04-02');
+        raise exception 'Cross-school dashboard was accessible';
+    exception when insufficient_privilege then null;
+    end;
+
     if jsonb_array_length(public.manage_guardian_links(
         '00000000-0000-0000-0000-000000002001', '00000000-0000-0000-0000-000000005001',
         'list')->'guardians') <> 1 then
@@ -146,6 +157,11 @@ begin
         or (select count(*) from ednexus.enrollments) <> 1 then
         raise exception 'Guardian visibility is incorrect';
     end if;
+    begin
+        perform public.get_principal_dashboard('00000000-0000-0000-0000-000000002001', '2026-04-02');
+        raise exception 'Guardian saw the principal dashboard';
+    exception when insufficient_privilege then null;
+    end;
 
     if (select count(*) from public.list_guardian_children('00000000-0000-0000-0000-000000002001')) <> 1 then
         raise exception 'Guardian child selector is incorrect';
