@@ -29,6 +29,11 @@ declare
     enrollment uuid := '00000000-0000-0000-0000-000000000061';
     day date := '2026-01-05';
 begin
+    if not exists (select 1 from public.get_teacher_attendance_register(school, day, 0)
+        where enrollment_id = enrollment and status is null and revision = 0)
+        or exists (select 1 from public.get_teacher_attendance_register(school, day, 1)) then
+        raise exception 'Register did not respect once-daily slots';
+    end if;
     if public.save_daily_attendance(school, enrollment, day, 'present', 0) <> 1 then
         raise exception 'Initial mark failed';
     end if;
@@ -45,12 +50,19 @@ begin
     if public.save_daily_attendance(school, enrollment, day, 'absent', 1, 'Incorrect status') <> 2 then
         raise exception 'Correction failed';
     end if;
+    if not exists (select 1 from public.get_teacher_attendance_register(school, day, 0)
+        where enrollment_id = enrollment and status = 'absent' and revision = 2) then
+        raise exception 'Register did not return the corrected status';
+    end if;
     begin
         perform public.save_daily_attendance('00000000-0000-0000-0000-000000000022', enrollment, day, 'present', 0);
         raise exception 'Cross-school request was accepted';
     exception when insufficient_privilege then null;
     end;
     perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);
+    if exists (select 1 from public.get_teacher_attendance_register(school, day, 0)) then
+        raise exception 'Unassigned teacher saw the register';
+    end if;
     begin
         perform public.save_daily_attendance(school, enrollment, day, 'late', 2, 'Unassigned teacher');
         raise exception 'Unassigned teacher was allowed to correct attendance';
@@ -83,11 +95,27 @@ declare
 begin
     perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);
     begin
+        perform public.list_section_attendance_modes(school);
+        raise exception 'Teacher listed attendance settings';
+    exception when insufficient_privilege then null;
+    end;
+    begin
         perform public.set_section_attendance_mode(school, year, section, 'twice_daily');
         raise exception 'Teacher changed attendance mode';
     exception when insufficient_privilege then null;
     end;
     perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);
+    if not exists (
+        select 1 from public.list_section_attendance_modes(school) settings
+        where settings.section_id = section and settings.attendance_mode = 'once_daily' and settings.has_attendance
+    ) then
+        raise exception 'Admin could not see the locked attendance mode';
+    end if;
+    begin
+        perform public.list_section_attendance_modes('00000000-0000-0000-0000-000000000022');
+        raise exception 'Admin listed cross-school attendance settings';
+    exception when insufficient_privilege then null;
+    end;
     begin
         perform public.set_section_attendance_mode(school, year, section, 'twice_daily');
         raise exception 'Mode change would reinterpret existing marks';
