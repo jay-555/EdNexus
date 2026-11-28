@@ -38,6 +38,10 @@ Copy `apps/web/.env.example` to `apps/web/.env.local` and enter the same Supabas
 
 ## Student roster foundation (EN-04)
 
-Apply `supabase/migrations/20261128130000_student_roster.sql` after the school membership migration. Test on a development database using `psql -v ON_ERROR_STOP=1 -f supabase/tests/student_roster.sql`. The test uses synthetic records and rolls them back.
+Apply `supabase/migrations/20261128130000_student_roster.sql` after the school membership migration. After applying all roster migrations, test on a development database using `psql -v ON_ERROR_STOP=1 -f supabase/tests/student_roster.sql`. The test uses synthetic records and rolls them back.
 
-The private schema contains academic years, sections, students, enrollments and guardian links. School admins and principals can read their own school's roster as database-authenticated users. Guardians can read their linked students and enrollments. Teacher roster access requires a section assignment model and is not granted yet. Keep this schema outside the exposed Data API schemas. Roster endpoints, CSV import, and guardian link management screens are follow-up work.
+The private schema contains academic years, sections, students, enrollments and guardian links. School admins and principals can read their own school's roster as database-authenticated users. Guardians can read their linked students and enrollments. Teacher roster access requires a section assignment model and is not granted yet. Keep this schema outside the exposed Data API schemas. CSV import and guardian link management screens are follow-up work.
+
+### Staff roster API
+
+Apply `supabase/migrations/20261128140000_list_roster_students.sql` after the roster foundation migration. With a school admin or principal access token, call `GET /api/v1/schools/{schoolId}/students?limit=50`. Pass `nextAfter` as the URL-encoded `after` parameter to continue. If the final page is exactly full, the next request returns an empty page. Requests for another school's roster receive 403.
