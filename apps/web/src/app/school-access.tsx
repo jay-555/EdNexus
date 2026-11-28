@@ -8,6 +8,7 @@ import { FeeInvoices } from "./fee-invoices";
 import { GuardianPortal } from "./guardian-portal";
 import { GuardianLinks } from "./guardian-links";
 import { SchoolNotices } from "./school-notices";
+import { PrincipalDashboard } from "./principal-dashboard";
 import { RosterImport } from "./roster-import";
 
 import { TeacherAttendance } from "./teacher-attendance";
@@ -165,6 +166,10 @@ export function SchoolAccess() {
             ))}
           {memberships?.filter(({ role }) => role === "guardian").map(({ schoolId, schoolName }) => (
             authClient && <GuardianPortal key={schoolId} client={authClient} schoolId={schoolId} schoolName={schoolName} />
+          ))}
+          {Array.from(new Map(memberships?.filter(({ role }) => role === "principal" || role === "school_admin")
+            .map(membership => [membership.schoolId, membership])).values()).map(({ schoolId, schoolName }) => (
+            authClient && <PrincipalDashboard key={schoolId} client={authClient} schoolId={schoolId} schoolName={schoolName} />
           ))}
           <button type="button" onClick={signOut} disabled={busy}>Sign out</button>
         </>
