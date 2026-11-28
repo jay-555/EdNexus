@@ -49,3 +49,5 @@ Apply `supabase/migrations/20261128140000_list_roster_students.sql` after the ro
 ### CSV roster import
 
 After applying the roster import migration, an authenticated school admin can POST a UTF-8 CSV as the request body to `/api/v1/schools/{schoolId}/student-imports/preview` or `/api/v1/schools/{schoolId}/student-imports/commit`. Use the header `admission_number,display_name,grade,section` and send at most 500 student records per request. Issue row numbers count CSV records, with the header as row 1. Preview reports issues without writing. Commit revalidates the file and applies it atomically if there are no issues. Reimporting updates the student's name and preserves the current enrollment. A section change must use a separate transfer workflow. The school must already have an active academic year and matching sections.
+
+School admins can also upload a CSV from the signed-in web home page. Choose a file for the intended school, select **Preview**, and correct any reported rows before selecting **Import students**. The browser upload limit is 256 KB.
