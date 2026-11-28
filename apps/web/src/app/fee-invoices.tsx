@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { FeePayments } from "./fee-payments";
+import { formatPaise, parsePaise } from "./fee-money";
+
 type Invoice = {
   id: string;
   admission_number: string;
@@ -13,11 +16,6 @@ type Invoice = {
   outstanding_paise: string;
 };
 
-function formatPaise(value: string) {
-  const amount = BigInt(value);
-  return `₹${(amount / BigInt(100)).toLocaleString("en-IN")}.${String(amount % BigInt(100)).padStart(2, "0")}`;
-}
-
 export function FeeInvoices({ client, schoolId, schoolName }: {
   client: SupabaseClient;
   schoolId: string;
@@ -25,6 +23,7 @@ export function FeeInvoices({ client, schoolId, schoolName }: {
 }) {
   const requestId = useRef<string | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>();
+  const [selectedInvoice, setSelectedInvoice] = useState<Invoice>();
   const [offset, setOffset] = useState(0);
   const [reload, setReload] = useState(0);
   const [listError, setListError] = useState("");
@@ -58,15 +57,9 @@ export function FeeInvoices({ client, schoolId, schoolName }: {
     if (saving) return;
     const form = event.currentTarget;
     const values = new FormData(form);
-    const amount = String(values.get("amount")).trim();
-    if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(amount)) {
-      setFeedback("Enter a rupee amount with up to two decimal places.");
-      return;
-    }
-    const [rupees, fraction = ""] = amount.split(".");
-    const paise = BigInt(rupees) * BigInt(100) + BigInt(fraction.padEnd(2, "0"));
-    if (paise <= BigInt(0)) {
-      setFeedback("Enter an amount greater than zero.");
+    const paise = parsePaise(String(values.get("amount")));
+    if (paise === null) {
+      setFeedback("Enter a positive rupee amount with up to two decimal places.");
       return;
     }
 
@@ -79,7 +72,7 @@ export function FeeInvoices({ client, schoolId, schoolName }: {
         invoice_id: requestId.current,
         student_admission_number: String(values.get("admission")),
         invoice_description: String(values.get("description")),
-        invoice_amount_paise: Number(paise),
+        invoice_amount_paise: paise,
         invoice_due_on: String(values.get("due")),
       });
       if (error) {
@@ -120,18 +113,27 @@ export function FeeInvoices({ client, schoolId, schoolName }: {
         : invoices.length === 0 ? <p>No invoices on this page.</p>
         : <table>
           <caption>Invoices and outstanding balances</caption>
-          <thead><tr><th>Student</th><th>Fee</th><th>Due</th><th>Amount</th><th>Outstanding</th></tr></thead>
+          <thead><tr><th>Student</th><th>Fee</th><th>Due</th><th>Amount</th><th>Outstanding</th><th>Payments</th></tr></thead>
           <tbody>{invoices.slice(0, 50).map(invoice => (
             <tr key={invoice.id}>
               <td>{invoice.student_name} · {invoice.admission_number}</td>
               <td>{invoice.description}</td><td>{invoice.due_on}</td>
               <td>{formatPaise(invoice.amount_paise)}</td>
               <td>{formatPaise(invoice.outstanding_paise)}</td>
+              <td><button type="button" onClick={() => setSelectedInvoice(invoice)}
+                aria-label={`View payments for ${invoice.student_name}, ${invoice.description}`}>View payments</button></td>
             </tr>
           ))}</tbody>
         </table>}
       <button type="button" disabled={!invoices || offset === 0} onClick={() => setOffset(value => value - 50)}>Previous</button>{" "}
       <button type="button" disabled={!invoices || invoices.length <= 50} onClick={() => setOffset(value => value + 50)}>Next</button>
+      {selectedInvoice && (
+        <>
+          <p>{selectedInvoice.student_name} · {selectedInvoice.description}</p>
+          <FeePayments key={selectedInvoice.id} client={client} schoolId={schoolId}
+            invoiceId={selectedInvoice.id} onChanged={() => setReload(value => value + 1)} />
+        </>
+      )}
     </section>
   );
 }
