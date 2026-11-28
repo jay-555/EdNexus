@@ -48,6 +48,19 @@ begin
         or exists (select 1 from ednexus.students where display_name = 'Other school') then
         raise exception 'School admin visibility is incorrect';
     end if;
+
+    if (select admission_number from public.list_roster_students(
+            '00000000-0000-0000-0000-000000002001', null, 1)) is distinct from '1'
+        or (select admission_number from public.list_roster_students(
+            '00000000-0000-0000-0000-000000002001', '1', 1)) is distinct from '2' then
+        raise exception 'Roster pagination is incorrect';
+    end if;
+
+    begin
+        perform public.list_roster_students('00000000-0000-0000-0000-000000002002');
+        raise exception 'Cross-school roster request unexpectedly succeeded';
+    exception when insufficient_privilege then null;
+    end;
 end
 $$;
 
@@ -58,6 +71,11 @@ begin
         or (select count(*) from ednexus.enrollments) <> 1 then
         raise exception 'Guardian visibility is incorrect';
     end if;
+    begin
+        perform public.list_roster_students('00000000-0000-0000-0000-000000002001');
+        raise exception 'Guardian staff roster request unexpectedly succeeded';
+    exception when insufficient_privilege then null;
+    end;
     begin
         update ednexus.students set display_name = 'Modified';
         raise exception 'Guardian write unexpectedly succeeded';
