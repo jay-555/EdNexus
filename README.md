@@ -69,3 +69,7 @@ The attendance-mode migration keeps existing marks in the **Once Daily** mode (s
 Apply the fee ledger migration. Each invoice is denominated in INR paise and can receive multiple partial payments. Each offline payment applies to one invoice and receives a stable receipt number. Receipt numbers come from a database-wide sequence and can have gaps. Using the same request ID on the same invoice returns the original receipt when the payment details match. A full reversal restores the balance and retains the original payment and receipt. The reversal records the operator and reason.
 
 The payment and reversal RPCs require a school admin or accountant. Apply the fee invoice workflow migration to enable invoice creation by student admission number and a paginated outstanding-balance view in the school admin and accountant portal. Apply the fee receipts migration to enable **View payments** for each invoice. School admins and accountants can record offline payments, view receipts, and reverse a payment with a reason. A reversal corrects the ledger and does not send money. Use synthetic invoices until the workflow is verified in development.
+
+## School notices (EN-07)
+
+Apply the school notices migration. In the signed-in portal, school admins can publish a plain-text notice for their school. Current members, including guardians, can read that school's published notices. The feed loads 20 at a time. The pilot uses immediate in-app publication.
