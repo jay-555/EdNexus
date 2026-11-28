@@ -1,0 +1,73 @@
+begin;
+insert into auth.users (id) values
+    ('00000000-0000-0000-0000-000000000011'),
+    ('00000000-0000-0000-0000-000000000012');
+insert into ednexus.schools values ('00000000-0000-0000-0000-000000000021', 'Attendance school');
+insert into ednexus.school_memberships values
+    ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000011', 'teacher'),
+    ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000012', 'teacher');
+insert into ednexus.academic_years values
+    ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000031', '2026', '2026-01-01', '2026-12-31', true);
+insert into ednexus.sections values
+    ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000031',
+        '00000000-0000-0000-0000-000000000041', '5', 'A');
+insert into ednexus.students values
+    ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000051', '1', 'Sample Student');
+insert into ednexus.enrollments values
+    ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000061',
+        '00000000-0000-0000-0000-000000000051', '00000000-0000-0000-0000-000000000031',
+        '00000000-0000-0000-0000-000000000041', '2026-01-01', null);
+insert into ednexus.teacher_section_assignments (school_id, academic_year_id, section_id, teacher_user_id) values
+    ('00000000-0000-0000-0000-000000000021', '00000000-0000-0000-0000-000000000031',
+        '00000000-0000-0000-0000-000000000041', '00000000-0000-0000-0000-000000000011');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', true);
+do $$
+declare
+    school uuid := '00000000-0000-0000-0000-000000000021';
+    enrollment uuid := '00000000-0000-0000-0000-000000000061';
+    day date := '2026-01-05';
+begin
+    if public.save_daily_attendance(school, enrollment, day, 'present', 0) <> 1 then
+        raise exception 'Initial mark failed';
+    end if;
+    begin
+        perform public.save_daily_attendance(school, enrollment, day, 'absent', 0, 'Incorrect status');
+        raise exception 'Stale revision was accepted';
+    exception when sqlstate 'PT409' then null;
+    end;
+    begin
+        perform public.save_daily_attendance(school, enrollment, day, 'absent', 1);
+        raise exception 'Correction without a reason was accepted';
+    exception when invalid_parameter_value then null;
+    end;
+    if public.save_daily_attendance(school, enrollment, day, 'absent', 1, 'Incorrect status') <> 2 then
+        raise exception 'Correction failed';
+    end if;
+    begin
+        perform public.save_daily_attendance('00000000-0000-0000-0000-000000000022', enrollment, day, 'present', 0);
+        raise exception 'Cross-school request was accepted';
+    exception when insufficient_privilege then null;
+    end;
+    perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', true);
+    begin
+        perform public.save_daily_attendance(school, enrollment, day, 'late', 2, 'Unassigned teacher');
+        raise exception 'Unassigned teacher was allowed to correct attendance';
+    exception when insufficient_privilege then null;
+    end;
+end
+$$;
+
+reset role;
+do $$
+begin
+    if (select count(*) from ednexus.attendance_corrections
+        where previous_status = 'present' and new_status = 'absent' and revision = 2
+          and reason = 'Incorrect status'
+          and changed_by = '00000000-0000-0000-0000-000000000011') <> 1 then
+        raise exception 'Correction audit record is missing';
+    end if;
+end
+$$;
+rollback;
