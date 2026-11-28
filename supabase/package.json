@@ -2,6 +2,11 @@
   "name": "ednexus-supabase-verification",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node verify-sql.mjs" },
-  "devDependencies": { "@electric-sql/pglite": "0.6.1" }
+  "scripts": {
+    "test": "node verify-sql.mjs",
+    "test:staging": "node verify-staging.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1"
+  }
 }
