@@ -1,0 +1,10 @@
+{
+  "sections": [{"id":"5-a","name":"Grade 5 · Section A","mode":"Once Daily"}],
+  "students": [
+    {"id":"DEMO-001","name":"Aarav Mehta","sectionId":"5-a","linked":true},
+    {"id":"DEMO-002","name":"Isha Rao","sectionId":"5-a","linked":false}
+  ],
+  "attendance": [],
+  "invoices": [],
+  "notices": []
+}
