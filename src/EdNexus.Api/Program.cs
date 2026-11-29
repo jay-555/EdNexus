@@ -1,3 +1,4 @@
+using EdNexus.Api.Payments;
 using EdNexus.Api.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,4 +9,5 @@ builder.Services.AddHttpClient("Supabase", client => client.Timeout = TimeSpan.F
 var app = builder.Build();
 app.MapHealthChecks("/health/live");
 app.MapSchoolAccess();
+app.MapRazorpaySandboxWebhook();
 app.Run();

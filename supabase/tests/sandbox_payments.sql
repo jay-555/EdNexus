@@ -38,6 +38,15 @@ begin
     exception when foreign_key_violation then null;
     end;
 
+    if has_function_privilege('authenticated', 'public.record_sandbox_order_paid(text,text,bigint,text)', 'execute')
+       or not has_function_privilege('service_role', 'public.record_sandbox_order_paid(text,text,bigint,text)', 'execute')
+       or public.record_sandbox_order_paid('evt_new','order_synthetic',20001,'INR') <> 'invalid'
+       or public.record_sandbox_order_paid('evt_new','order_missing',20000,'INR') <> 'unknown_order'
+       or public.record_sandbox_order_paid('evt_new','order_synthetic',20000,'INR') <> 'recorded'
+       or public.record_sandbox_order_paid('evt_new','order_synthetic',20000,'INR') <> 'duplicate' then
+        raise exception 'Sandbox event intake checks failed';
+    end if;
+
     if has_table_privilege('authenticated','ednexus.sandbox_payment_events','INSERT')
        or has_table_privilege('authenticated','ednexus.sandbox_payment_orders','SELECT')
        or exists (select 1 from ednexus.fee_payments where school_id=school_a) then
