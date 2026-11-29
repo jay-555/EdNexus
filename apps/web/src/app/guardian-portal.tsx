@@ -1,8 +1,12 @@
 "use client";
 
+import Script from "next/script";
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatPaise } from "./fee-money";
+import { SandboxCheckoutButton } from "./sandbox-checkout-button";
+
+const sandboxEnabled = process.env.NEXT_PUBLIC_ENABLE_SANDBOX_CHECKOUT === "true";
 
 type Child = { id: string; display_name: string; admission_number: string };
 type Summary = {
@@ -71,6 +75,8 @@ export function GuardianPortal({ client, schoolId, schoolName }: {
 }
 
 function ChildSummary({ client, schoolId, childId }: { client: SupabaseClient; schoolId: string; childId: string }) {
+  const [checkoutReady, setCheckoutReady] = useState(false);
+  const [checkoutLoadError, setCheckoutLoadError] = useState(false);
   const [summary, setSummary] = useState<Summary>();
   const [error, setError] = useState("");
 
@@ -110,9 +116,18 @@ function ChildSummary({ client, schoolId, childId }: { client: SupabaseClient; s
         </li>
       ))}</ul>}
       <h4>Recent fee invoices</h4>
+      {sandboxEnabled && (
+        <Script id="razorpay-test-checkout" src="https://checkout.razorpay.com/v1/checkout.js"
+          onReady={() => setCheckoutReady(true)} onError={() => setCheckoutLoadError(true)} />
+      )}
+      {checkoutLoadError && <p role="alert">Test checkout could not load. Refresh to retry.</p>}
       {summary.invoices.length === 0 ? <p>No fee invoices.</p> : <ul>{summary.invoices.map(invoice => (
         <li key={invoice.id}>{invoice.description} · Due {invoice.due_on} · {formatPaise(invoice.amount_paise)}
-          {" · Outstanding "}{formatPaise(invoice.outstanding_paise)}</li>
+          {" · Outstanding "}{formatPaise(invoice.outstanding_paise)}
+          {sandboxEnabled && BigInt(invoice.outstanding_paise) > BigInt(0) && (
+            <SandboxCheckoutButton client={client} schoolId={schoolId} invoiceId={invoice.id} ready={checkoutReady} />
+          )}
+        </li>
       ))}</ul>}
       <h4>Recent receipts</h4>
       {summary.receipts.length === 0 ? <p>No receipts.</p> : <ul>{summary.receipts.map(receipt => (
